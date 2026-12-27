@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private NOVAPAY demo wallet profile and multi-currency balances owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the wallet owner." },
+        "username": { "type": "string", "description": "Display name shown in greetings and cards." },
+        "handle": { "type": "string", "description": "Unique-style handle prefixed with @." },
+        "email": { "type": "string", "description": "Owner email address (never shared publicly)." },
+        "avatarUrl": { "type": "string", "description": "Optional avatar URL." },
+        "primaryCurrency": { "type": "string", "enum": ["EUR", "USD", "CZK", "GBP", "PLN"] },
+        "balances": { "type": "object", "description": "Map of ISO currency codes (EUR, USD, CZK, GBP, PLN) to virtual numeric amounts." },
+        "startingBalanceConfigured": { "type": "boolean", "description": "Whether initial virtual balance wizard was completed." },
+        "monthlyLimitEur": { "type": "number", "description": "Monthly virtual spending limit denominated in EUR." },
+        "notificationsEnabled": { "type": "boolean" },
+        "darkModeEnabled": { "type": "boolean" },
+        "biometricLockEnabled": { "type": "boolean" },
+        "hideBalancesDefault": { "type": "boolean" },
+        "language": { "type": "string", "enum": ["EN", "CS", "DE", "PL", "FR"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "username", "handle", "primaryCurrency", "balances", "startingBalanceConfigured", "monthlyLimitEur", "notificationsEnabled", "darkModeEnabled", "biometricLockEnabled", "hideBalancesDefault", "language", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Public non-PII discovery card so signed-in users can search recipients for demo transfers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "handle": { "type": "string" },
+        "avatarSeed": { "type": "string" },
+        "discoverable": { "type": "boolean" },
+        "photoUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "username", "handle", "avatarSeed", "discoverable", "updatedAt"]
+    },
+    "VirtualCard": {
+      "title": "VirtualCard",
+      "description": "Demo virtual payment card (non-functional simulation credentials).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "holderName": { "type": "string" },
+        "maskedNumber": { "type": "string" },
+        "demoNumber": { "type": "string" },
+        "expiry": { "type": "string" },
+        "demoCvv": { "type": "string" },
+        "colorTheme": { "type": "string", "enum": ["AURORA", "OBSIDIAN", "ELECTRIC", "PLUM", "TEAL"] },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "CZK", "GBP", "PLN"] },
+        "frozen": { "type": "boolean" },
+        "spendingLimit": { "type": "number" },
+        "spentThisMonth": { "type": "number" },
+        "cardKind": { "type": "string", "enum": ["DEMO"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "label", "holderName", "maskedNumber", "demoNumber", "expiry", "demoCvv", "colorTheme", "currency", "frozen", "spendingLimit", "spentThisMonth", "cardKind", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable demo wallet transaction ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["SHOPPING", "FOOD", "TRANSPORT", "TRANSFER", "TOP_UP", "EXCHANGE", "PAYMENT", "OTHER"] },
+        "txType": { "type": "string", "enum": ["EXPENSE", "INCOME", "EXCHANGE"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "CZK", "GBP", "PLN"] },
+        "eurEquivalent": { "type": "number" },
+        "merchant": { "type": "string" },
+        "cardId": { "type": "string" },
+        "counterpartyUid": { "type": "string" },
+        "counterpartyName": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "DECLINED"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "category", "txType", "amount", "currency", "eurEquivalent", "status", "createdAt", "updatedAt"]
+    },
+    "PeerTransfer": {
+      "title": "PeerTransfer",
+      "description": "Peer-to-peer virtual money transfer record settled atomically by sender debit and recipient claim.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderHandle": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "recipientHandle": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "CZK", "GBP", "PLN"] },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "CLAIMED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["senderUid", "senderName", "senderHandle", "recipientUid", "recipientName", "recipientHandle", "amount", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "WalletNotification": {
+      "title": "WalletNotification",
+      "description": "Per-user activity notifications for transfers, payments, and cards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["TRANSFER", "CARD", "PAYMENT", "SECURITY", "EXCHANGE", "TOP_UP"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "body", "category", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private wallet profile, balances, and preferences strictly isolated to the owner."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Public non-PII recipient directory for peer-to-peer transfer search."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/VirtualCard" },
+      "description": "Demo virtual cards created and customized by the user."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Immutable virtual wallet ledger entries scoped to the user."
+    },
+    "/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/PeerTransfer" },
+      "description": "Multi-user demo transfers readable only by sender and recipient."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/WalletNotification" },
+      "description": "User activity notifications."
+    }
+  }
+}

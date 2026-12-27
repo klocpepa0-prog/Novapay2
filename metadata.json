@@ -1,0 +1,6 @@
+{
+  "name": "NOVAPAY",
+  "description": "Premium dark-violet fintech mobile wallet demo with virtual cards, peer transfers, payment simulator, currency exchange, and spending analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

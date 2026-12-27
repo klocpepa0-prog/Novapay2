@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Helpers ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code in ['EUR', 'USD', 'CZK', 'GBP', 'PLN'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['EN', 'CS', 'DE', 'PL', 'FR'];
+    }
+
+    function isValidBalanceNumber(val) {
+      return val is number && val >= 0 && val <= 100000000;
+    }
+
+    function isValidBalancesMap(b) {
+      return b is map &&
+             b.keys().hasAll(['EUR', 'USD', 'CZK', 'GBP', 'PLN']) &&
+             b.keys().hasOnly(['EUR', 'USD', 'CZK', 'GBP', 'PLN']) &&
+             isValidBalanceNumber(b.EUR) &&
+             isValidBalanceNumber(b.USD) &&
+             isValidBalanceNumber(b.CZK) &&
+             isValidBalanceNumber(b.GBP) &&
+             isValidBalanceNumber(b.PLN);
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 30 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             isValidCurrency(data.primaryCurrency) &&
+             isValidBalancesMap(data.balances) &&
+             data.startingBalanceConfigured is bool &&
+             data.monthlyLimitEur is number && data.monthlyLimitEur >= 10 && data.monthlyLimitEur <= 1000000 &&
+             data.notificationsEnabled is bool &&
+             data.darkModeEnabled is bool &&
+             data.biometricLockEnabled is bool &&
+             data.hideBalancesDefault is bool &&
+             isValidLanguage(data.language) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 30 &&
+             data.avatarSeed is string && data.avatarSeed.size() >= 1 && data.avatarSeed.size() <= 30 &&
+             data.discoverable is bool &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCard(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 32 &&
+             data.holderName is string && data.holderName.size() >= 1 && data.holderName.size() <= 40 &&
+             data.maskedNumber is string && data.maskedNumber.size() >= 6 && data.maskedNumber.size() <= 24 &&
+             data.demoNumber is string && data.demoNumber.size() >= 16 && data.demoNumber.size() <= 24 &&
+             data.expiry is string && data.expiry.size() == 5 &&
+             data.demoCvv is string && data.demoCvv.size() == 3 &&
+             data.colorTheme in ['AURORA', 'OBSIDIAN', 'ELECTRIC', 'PLUM', 'TEAL'] &&
+             isValidCurrency(data.currency) &&
+             data.frozen is bool &&
+             data.spendingLimit is number && data.spendingLimit >= 0 && data.spendingLimit <= 1000000 &&
+             data.spentThisMonth is number && data.spentThisMonth >= 0 && data.spentThisMonth <= 1000000 &&
+             data.cardKind == 'DEMO' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             (!('subtitle' in data) || data.subtitle == null || (data.subtitle is string && data.subtitle.size() <= 80)) &&
+             data.category in ['SHOPPING', 'FOOD', 'TRANSPORT', 'TRANSFER', 'TOP_UP', 'EXCHANGE', 'PAYMENT', 'OTHER'] &&
+             data.txType in ['EXPENSE', 'INCOME', 'EXCHANGE'] &&
+             data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+             isValidCurrency(data.currency) &&
+             data.eurEquivalent is number && data.eurEquivalent > 0 && data.eurEquivalent <= 10000000 &&
+             (!('merchant' in data) || data.merchant == null || (data.merchant is string && data.merchant.size() <= 50)) &&
+             (!('cardId' in data) || data.cardId == null || (data.cardId is string && data.cardId.size() <= 128)) &&
+             (!('counterpartyUid' in data) || data.counterpartyUid == null || (data.counterpartyUid is string && data.counterpartyUid.size() <= 128)) &&
+             (!('counterpartyName' in data) || data.counterpartyName == null || (data.counterpartyName is string && data.counterpartyName.size() <= 50)) &&
+             data.status in ['COMPLETED', 'DECLINED'] &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 140)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransfer(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+             data.senderHandle is string && data.senderHandle.size() >= 1 && data.senderHandle.size() <= 32 &&
+             data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 50 &&
+             data.recipientHandle is string && data.recipientHandle.size() >= 1 && data.recipientHandle.size() <= 32 &&
+             data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+             isValidCurrency(data.currency) &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 140)) &&
+             data.status in ['PENDING', 'CLAIMED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 200 &&
+             data.category in ['TRANSFER', 'CARD', 'PAYMENT', 'SECURITY', 'EXCHANGE', 'TOP_UP'] &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // ---------- /users/{userId} (Private Wallet Account) ----------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'username', 'handle', 'primaryCurrency', 'balances',
+                         'startingBalanceConfigured', 'monthlyLimitEur', 'notificationsEnabled',
+                         'darkModeEnabled', 'biometricLockEnabled', 'hideBalancesDefault',
+                         'language', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'username', 'handle', 'email', 'avatarUrl',
+                         'primaryCurrency', 'balances', 'startingBalanceConfigured',
+                         'monthlyLimitEur', 'notificationsEnabled', 'darkModeEnabled',
+                         'biometricLockEnabled', 'hideBalancesDefault', 'language',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'handle', 'avatarUrl', 'primaryCurrency', 'balances',
+                         'startingBalanceConfigured', 'monthlyLimitEur', 'notificationsEnabled',
+                         'darkModeEnabled', 'biometricLockEnabled', 'hideBalancesDefault',
+                         'language', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---------- /users/{userId}/cards/{cardId} ----------
+      match /cards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'label', 'holderName', 'maskedNumber', 'demoNumber',
+                           'expiry', 'demoCvv', 'colorTheme', 'currency', 'frozen',
+                           'spendingLimit', 'spentThisMonth', 'cardKind', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'label', 'holderName', 'maskedNumber', 'demoNumber',
+                           'expiry', 'demoCvv', 'colorTheme', 'currency', 'frozen',
+                           'spendingLimit', 'spentThisMonth', 'cardKind', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCard(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cardId) &&
+                         isValidCard(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().demoNumber == existing().demoNumber &&
+                         incoming().maskedNumber == existing().maskedNumber &&
+                         incoming().expiry == existing().expiry &&
+                         incoming().demoCvv == existing().demoCvv &&
+                         incoming().holderName == existing().holderName &&
+                         incoming().cardKind == 'DEMO' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'label', 'colorTheme', 'currency', 'frozen',
+                           'spendingLimit', 'spentThisMonth', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+      }
+
+      // ---------- /users/{userId}/transactions/{txId} ----------
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(txId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'category', 'txType', 'amount',
+                           'currency', 'eurEquivalent', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'subtitle', 'category', 'txType', 'amount',
+                           'currency', 'eurEquivalent', 'merchant', 'cardId',
+                           'counterpartyUid', 'counterpartyName', 'status', 'note',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTransaction(incoming());
+
+        // Ledger entries are immutable
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(txId);
+      }
+
+      // ---------- /users/{userId}/notifications/{notifId} ----------
+      match /notifications/{notifId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(notifId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(notifId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'read', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'read', 'createdAt']) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(notifId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(notifId);
+      }
+    }
+
+    // ---------- /directory/{userId} (Non-PII Public Recipient Discovery) ----------
+    match /directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || existing().discoverable == true);
+      // Bounded list query for opted-in discoverable users only (no email/PII/balances stored here)
+      allow list: if isSignedIn() && resource.data.discoverable == true && request.query.limit <= 30;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'handle', 'avatarSeed', 'discoverable', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'handle', 'avatarSeed', 'discoverable', 'photoUrl', 'updatedAt']) &&
+                       isValidDirectoryEntry(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'handle', 'avatarSeed', 'discoverable', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // ---------- /transfers/{transferId} (Multi-User Virtual Transfers) ----------
+    match /transfers/{transferId} {
+      allow get: if isSignedIn() &&
+                    isValidId(transferId) &&
+                    (existing().senderUid == request.auth.uid || existing().recipientUid == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(transferId) &&
+                       isValidTransfer(incoming()) &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().recipientUid != request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'senderUid', 'senderName', 'senderHandle',
+                         'recipientUid', 'recipientName', 'recipientHandle',
+                         'amount', 'currency', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'senderUid', 'senderName', 'senderHandle',
+                         'recipientUid', 'recipientName', 'recipientHandle',
+                         'amount', 'currency', 'note', 'status', 'createdAt', 'updatedAt'
+                       ]);
+
+      // Recipient claims a PENDING transfer once (terminal state locked at CLAIMED)
+      allow update: if isSignedIn() &&
+                       isValidId(transferId) &&
+                       isValidTransfer(incoming()) &&
+                       existing().status == 'PENDING' &&
+                       incoming().status == 'CLAIMED' &&
+                       existing().recipientUid == request.auth.uid &&
+                       incoming().senderUid == existing().senderUid &&
+                       incoming().recipientUid == existing().recipientUid &&
+                       incoming().amount == existing().amount &&
+                       incoming().currency == existing().currency &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}
